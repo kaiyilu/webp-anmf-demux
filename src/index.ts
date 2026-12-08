@@ -1,7 +1,40 @@
 /**
- * Zero-dependency RFC 9649 animated WebP ANMF frame demuxer,
- * 64 KB ISOBMFF (AVIF/HEIC) & RIFF (WebP) binary header probe,
- * GIF89a 1-bit alpha anti-halo matte compositor, and WebKit 16.7 MP canvas clamp.
+ * Zero-dependency JavaScript / TypeScript ES module for **RFC 9649 animated WebP `ANMF` frame demuxing**,
+ * **64 KB ISOBMFF (AVIF / HEIC) & RIFF (WebP) binary header probing**,
+ * **GIF89a 1-bit alpha anti-halo edge matting**, and **WebKit `16.7 MP` single-canvas safety clamping**.
+ *
+ * - **Interactive Specification & Live Binary Verifier:** [kaiyilu.github.io/webp-anmf-demux](https://kaiyilu.github.io/webp-anmf-demux/)
+ * - **Production Browser-Local Batch Converter (Zero Upload):** [UseQuickKit](https://usequickkit.com/) — [WebP to GIF](https://usequickkit.com/webp-to-gif/) · [AVIF to PNG](https://usequickkit.com/avif-to-png/) · [AVIF to JPG](https://usequickkit.com/avif-to-jpg/) · [WebP to PNG](https://usequickkit.com/webp-to-png/) · [WebP to JPG](https://usequickkit.com/webp-to-jpg/)
+ *
+ * ## Why This Exists
+ *
+ * 1. **Cross-Browser Animated WebP Without `libwebp` WASM:** Drawing an animated `.webp` onto an HTML5 `<canvas>` only paints Frame `0`, and WebCodecs `ImageDecoder` lacks uniform animated WebP track support on iOS Safari. Wrapping each `ANMF` payload in an 18-to-30-byte standalone `RIFF....WEBP` container lets `createImageBitmap()` decode every sub-frame natively across Safari, Firefox, Edge, and Chrome.
+ * 2. **Zero-Decode 64 KB Header Inspection:** Parses `ftyp` + `ispe` (`ISO/IEC 14496-12`) and `VP8X` / `VP8L` / `VP8 ` (`RFC 9649`) slices in `< 1 ms` to read dimensions, alpha flags, and frame counts before allocating decoded pixel buffers.
+ * 3. **GIF89a Anti-Halo Edge Matting & WebKit `16,777,216` Pixel Guard:** Pre-composites semi-transparent anti-aliased edges (`112 <= alpha < 255`) over a target RGB matte hint before 256-color quantization, and clamps oversized images under Safari's `4096 × 4096` canvas area limit.
+ *
+ * @example Probe 64 KB header, demux animated WebP frames, and clamp Safari canvas size
+ * ```ts
+ * import {
+ *   probeMediaHeaderBytes,
+ *   demuxWebpFrames,
+ *   clampWebkitCanvasDimensions,
+ * } from "@kaiyilu/webp-anmf-demux";
+ *
+ * const slice = new Uint8Array(await file.slice(0, 65536).arrayBuffer());
+ * const header = probeMediaHeaderBytes(slice);
+ *
+ * if (header.format === "webp" && header.animated) {
+ *   const demuxed = demuxWebpFrames(await file.arrayBuffer());
+ *   for (const frame of demuxed.frames) {
+ *     const blob = new Blob([frame.standaloneWebpBytes], { type: "image/webp" });
+ *     const bitmap = await createImageBitmap(blob);
+ *     bitmap.close();
+ *   }
+ * }
+ *
+ * const safe = clampWebkitCanvasDimensions(6000, 4000);
+ * // -> { width: 4999, height: 3333, area: 16661667, clampedForArea: true }
+ * ```
  *
  * @module
  */

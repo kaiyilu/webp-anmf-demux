@@ -2,6 +2,7 @@
 
 Zero-dependency JavaScript / TypeScript ES module for **RFC 9649 animated WebP `ANMF` frame demuxing**, **64 KB ISOBMFF (AVIF / HEIC) & RIFF (WebP) binary header probing**, **GIF89a 1-bit alpha anti-halo edge matting**, and **WebKit `16.7 MP` single-canvas safety clamping**.
 
+- **JSR Package Registry:** [@kaiyilu/webp-anmf-demux](https://jsr.io/@kaiyilu/webp-anmf-demux)
 - **Interactive Specification & Live Binary Verifier:** [https://kaiyilu.github.io/webp-anmf-demux/](https://kaiyilu.github.io/webp-anmf-demux/)
 - **Production Browser Batch Workbench (Zero Upload):** [UseQuickKit](https://usequickkit.com/) — [WebP to GIF](https://usequickkit.com/webp-to-gif/) · [AVIF to PNG](https://usequickkit.com/avif-to-png/) · [AVIF to JPG](https://usequickkit.com/avif-to-jpg/) · [WebP to PNG](https://usequickkit.com/webp-to-png/) · [WebP to JPG](https://usequickkit.com/webp-to-jpg/)
 
