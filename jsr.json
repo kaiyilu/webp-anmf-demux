@@ -1,0 +1,13 @@
+{
+  "name": "@kaiyilu/webp-anmf-demux",
+  "version": "1.0.0",
+  "license": "MIT",
+  "exports": "./src/index.ts",
+  "publish": {
+    "include": [
+      "src/index.ts",
+      "README.md",
+      "LICENSE"
+    ]
+  }
+}
