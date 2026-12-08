@@ -1,0 +1,41 @@
+{
+  "name": "webp-anmf-demux",
+  "version": "1.0.0",
+  "description": "Zero-dependency RFC 9649 animated WebP ANMF frame demuxer, 64 KB ISOBMFF/AVIF & RIFF/WebP binary header probe, GIF89a 1-bit alpha anti-halo matte helper, and WebKit 16.7 MP canvas guard.",
+  "type": "module",
+  "main": "./src/index.mjs",
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.mjs"
+    }
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "keywords": [
+    "webp",
+    "animated-webp",
+    "anmf",
+    "rfc-9649",
+    "avif",
+    "isobmff",
+    "gif89a",
+    "demuxer",
+    "image-converter",
+    "browser-codecs"
+  ],
+  "author": "Kaiyi Lu (https://github.com/kaiyilu)",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kaiyilu/webp-anmf-demux.git"
+  },
+  "homepage": "https://kaiyilu.github.io/webp-anmf-demux/",
+  "license": "MIT"
+}

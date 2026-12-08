@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="index, follow" />
+  <title>RFC 9649 WebP ANMF Demuxer &amp; ISOBMFF AVIF Header Probe Spec</title>
+  <meta name="description" content="Zero-dependency JavaScript specification and live binary inspector for RFC 9649 animated WebP ANMF frame demuxing, AVIF ispe header probing, and WebKit 16.7 MP canvas safety." />
+  <link rel="canonical" href="https://kaiyilu.github.io/webp-anmf-demux/" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="RFC 9649 Animated WebP ANMF Demuxer &amp; AVIF ISOBMFF Probe — Field Guide" />
+  <meta property="og:description" content="Open-source JavaScript specification and live binary verifier for demuxing animated WebP ANMF delta frames, probing 64 KB AVIF/WebP headers, and preventing iOS Safari canvas crashes." />
+  <meta property="og:url" content="https://kaiyilu.github.io/webp-anmf-demux/" />
+  <meta name="twitter:card" content="summary" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "TechArticle",
+        "headline": "RFC 9649 Animated WebP ANMF Frame Demuxing & 64 KB ISOBMFF AVIF Binary Probing in Vanilla JavaScript",
+        "description": "Engineering specification and zero-dependency ES module for extracting standalone WebP frames from animated ANMF chunks, probing AVIF ispe spatial extents, matting 1-bit GIF89a edges, and clamping WebKit 16.7 MP canvases.",
+        "author": {
+          "@type": "Person",
+          "name": "Kaiyi Lu",
+          "url": "https://kaiyilu.github.io/"
+        },
+        "url": "https://kaiyilu.github.io/webp-anmf-demux/",
+        "proficiencyLevel": "Expert"
+      },
+      {
+        "@type": "SoftwareSourceCode",
+        "name": "webp-anmf-demux",
+        "codeRepository": "https://github.com/kaiyilu/webp-anmf-demux",
+        "programmingLanguage": "JavaScript",
+        "runtimePlatform": "Node.js & Browser ES Modules",
+        "license": "https://opensource.org/licenses/MIT"
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Why do animated WebP files freeze on Frame 1 when drawn to an HTML5 Canvas on iOS Safari?",
+            "acceptedAnswer": {
+              "type": "Answer",
+              "@type": "Answer",
+              "text": "HTMLImageElement drawImage paints only the initial still frame of an animated WebP, and WebKit lacks uniform WebCodecs ImageDecoder track support for multi-frame WebP. Demuxing RFC 9649 ANMF sub-chunks into standalone RIFF WebP buffers allows native createImageBitmap decoding on every browser without a multi-megabyte libwebp WASM binary."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Why must an extracted lossy-alpha WebP ANMF frame inject an 18-byte VP8X header?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "When an ANMF frame stores lossy RGB data alongside transparency, its payload contains an ALPH sub-chunk followed by a VP8 sub-chunk. Per RFC 9649, standalone WebP decoders reject a top-level ALPH chunk unless preceded by an 18-byte VP8X header with the 0x10 Alpha flag bit and 24-bit (width-1, height-1) canvas extents."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "What is WebKit's single-canvas pixel area limit on iPhone and iPad Safari?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Mobile and desktop WebKit enforce a 16,777,216-pixel ceiling (equivalent to 4096 x 4096) on a single 2D canvas backing store. Exceeding 16.7 MP causes silent empty/transparent exports or immediate tab memory termination unless dimensions are scaled proportionally beforehand and zeroed via canvas.width = 0 in finally."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+  <style>
+    :root {
+      --bg: #f7f5ef;
+      --card: #ffffff;
+      --ink: #17211d;
+      --muted: #55615b;
+      --line: #d9d4c8;
+      --accent: #1f7a55;
+      --accent-soft: #eaf5ef;
+      --code-bg: #141c18;
+      --code-ink: #f4f7f5;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.6;
+    }
+    header, main, footer {
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+    header {
+      padding-top: 40px;
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--line);
+    }
+    .kicker {
+      font: 700 12px/1.4 var(--mono);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent);
+      margin: 0 0 8px;
+    }
+    h1 {
+      font-size: clamp(1.6rem, 3.4vw, 2.25rem);
+      line-height: 1.18;
+      letter-spacing: -0.025em;
+      margin: 0 0 12px;
+    }
+    .lead {
+      color: var(--muted);
+      margin: 0 0 16px;
+      max-width: 74ch;
+    }
+    .links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font: 600 13px/1.3 var(--mono);
+    }
+    .links a {
+      padding: 7px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--ink);
+      text-decoration: none;
+    }
+    .links a.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    section {
+      padding: 28px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    h2 {
+      font-size: 1.3rem;
+      margin: 0 0 10px;
+    }
+    p { margin: 0 0 12px; }
+    code {
+      font: 12.5px/1.4 var(--mono);
+      background: #ece8de;
+      padding: 2px 5px;
+      border-radius: 4px;
+    }
+    pre {
+      background: var(--code-bg);
+      color: var(--code-ink);
+      padding: 15px;
+      border-radius: 8px;
+      overflow-x: auto;
+      font: 12.5px/1.55 var(--mono);
+      margin: 12px 0;
+    }
+    pre code {
+      background: transparent;
+      padding: 0;
+      color: inherit;
+    }
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--card);
+      margin: 14px 0;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+      text-align: left;
+    }
+    th, td {
+      padding: 10px 13px;
+      border-top: 1px solid var(--line);
+      vertical-align: top;
+    }
+    thead th {
+      border-top: 0;
+      background: #efeae0;
+      font-weight: 700;
+    }
+    .verifier {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 18px;
+    }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    button, .file-label {
+      display: inline-flex;
+      align-items: center;
+      padding: 8px 14px;
+      border-radius: 6px;
+      border: 1px solid var(--line);
+      background: #fbfaf7;
+      font: 650 13.5px/1.3 inherit;
+      cursor: pointer;
+    }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .file-label input {
+      display: none;
+    }
+    .callout {
+      margin-top: 14px;
+      padding: 13px 15px;
+      border-left: 3px solid var(--accent);
+      background: var(--accent-soft);
+      border-radius: 0 6px 6px 0;
+      font-size: 14px;
+    }
+    .callout a, footer a {
+      color: var(--accent);
+      font-weight: 650;
+    }
+    footer {
+      padding: 24px 20px 44px;
+      color: var(--muted);
+      font-size: 13.5px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <p class="kicker">Open-Source Specification · Zero-Dependency ES Module</p>
+    <h1>RFC 9649 Animated WebP <code>ANMF</code> Demuxer &amp; 64 KB ISOBMFF AVIF Binary Probe</h1>
+    <p class="lead">
+      Reference byte-offset tables and live browser verifier for splitting multi-frame animated WebP containers into
+      standalone static WebP bitstreams, reading AVIF <code>ispe</code> spatial dimensions without pixel decoding, and
+      enforcing WebKit's <code>16,777,216</code>-pixel canvas ceiling.
+    </p>
+    <div class="links">
+      <a class="primary" href="https://github.com/kaiyilu/webp-anmf-demux">GitHub Repository (MIT)</a>
+      <a href="https://usequickkit.com/webp-to-gif/">Live WebP → GIF Workbench</a>
+      <a href="https://usequickkit.com/avif-to-png/">Live AVIF → PNG Batch Tool</a>
+      <a href="https://kaiyilu.github.io/">Engineering Index</a>
+    </div>
+  </header>
+
+  <main>
+    <section>
+      <h2>1. Live Browser Binary Header &amp; <code>ANMF</code> Frame Inspector</h2>
+      <p>
+        Drop any local <code>.webp</code> or <code>.avif</code> file below (zero bytes leave your tab), or run the
+        built-in synthetic RFC 9649 multi-frame verifier to inspect extracted <code>ANMF</code> offsets, blend/disposal
+        flags, and standalone <code>VP8X</code> wrapper headers.
+      </p>
+      <div class="verifier">
+        <div class="btn-row">
+          <button type="button" class="primary" id="run-synthetic">Run Built-In 3-Frame ANMF Verifier</button>
+          <label class="file-label">
+            Inspect Local .webp / .avif File
+            <input type="file" id="file-input" accept=".webp,.avif,image/webp,image/avif" />
+          </label>
+        </div>
+        <pre><code id="output">Click "Run Built-In 3-Frame ANMF Verifier" or choose a local WebP/AVIF file to inspect raw binary headers...</code></pre>
+      </div>
+      <div class="callout">
+        Need full batch transcoding to lossless 32-bit PNG, custom-matted baseline JPEG, or Web Worker GIF89a with
+        1-click ZIP downloads? Open the production tools on <a href="https://usequickkit.com/">UseQuickKit</a>:
+        <a href="https://usequickkit.com/webp-to-gif/">WebP to GIF</a> ·
+        <a href="https://usequickkit.com/avif-to-png/">AVIF to PNG</a> ·
+        <a href="https://usequickkit.com/avif-to-jpg/">AVIF to JPG</a> ·
+        <a href="https://usequickkit.com/webp-to-png/">WebP to PNG</a> ·
+        <a href="https://usequickkit.com/webp-to-jpg/">WebP to JPG</a>.
+      </div>
+    </section>
+
+    <section>
+      <h2>2. RFC 9649 Animated WebP <code>ANMF</code> &amp; <code>VP8X</code> Offset Matrix</h2>
+      <p>
+        In an animated WebP container (<code>RIFF....WEBP</code> with <code>VP8X</code> animation bit <code>0x02</code>),
+        each <code>ANMF</code> chunk carries a 16-byte header followed by standard static frame bitstreams. Notice that
+        <code>frameX</code> and <code>frameY</code> are encoded in <strong>2-pixel units</strong>, and odd-length
+        sub-chunks include a trailing <code>0x00</code> pad byte.
+      </p>
+      <div class="table-wrap">
+        <table aria-label="RFC 9649 WebP ANMF and ISOBMFF AVIF byte specification">
+          <thead>
+            <tr>
+              <th>Chunk / Box</th>
+              <th>Byte Offset</th>
+              <th>Encoding</th>
+              <th>Decoding &amp; Standalone Wrapping Rule</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>VP8X</code> (Extended)</td>
+              <td><code>+0</code>, <code>+4..9</code></td>
+              <td><code>uint8</code> flags + 2 × <code>uint24LE</code></td>
+              <td>Bit <code>0x10</code> = Alpha, bit <code>0x02</code> = Animation; canvas size = <code>(rawW + 1) × (rawH + 1)</code></td>
+            </tr>
+            <tr>
+              <td><code>ANIM</code> (Global)</td>
+              <td><code>+0..3</code>, <code>+4..5</code></td>
+              <td><code>[B, G, R, A]</code> + <code>uint16LE</code></td>
+              <td>Byte order is Blue-Green-Red-Alpha; loop count <code>0</code> means infinite loop</td>
+            </tr>
+            <tr>
+              <td><code>ANMF</code> Coordinates</td>
+              <td><code>+0..2</code>, <code>+3..5</code></td>
+              <td>2 × <code>uint24LE</code></td>
+              <td>Multiply stored integer by <code>2</code>: <code>x = readU24LE(0) * 2</code>, <code>y = readU24LE(3) * 2</code></td>
+            </tr>
+            <tr>
+              <td><code>ANMF</code> Timing &amp; Flags</td>
+              <td><code>+12..14</code>, <code>+15</code></td>
+              <td><code>uint24LE</code> ms + <code>uint8</code></td>
+              <td><code>&lt;= 10 ms</code> normalizes to <code>100 ms</code>; bit <code>0x02</code> = overwrite rect; bit <code>0x01</code> = dispose to background</td>
+            </tr>
+            <tr>
+              <td><code>ALPH</code> + <code>VP8 </code> Payload</td>
+              <td><code>+16..end</code></td>
+              <td>Even-padded RIFF sub-chunks</td>
+              <td>Prepend an 18-byte <code>VP8X</code> chunk (<code>flags = 0x10</code>) so standalone <code>createImageBitmap</code> accepts <code>ALPH</code></td>
+            </tr>
+            <tr>
+              <td>AVIF <code>ispe</code> FullBox</td>
+              <td><code>['ispe'] + 8..15</code></td>
+              <td>2 × <code>uint32BE</code></td>
+              <td>20-byte ISO/IEC 14496-12 box; pick largest <code>w × h</code> across primary and thumbnail items</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2>3. GIF89a 1-Bit Edge Matting &amp; WebKit <code>16.7 MP</code> Guardrail</h2>
+      <p>
+        GIF89a supports only binary transparency (1 palette slot = 100% clear, all other slots = 100% opaque). Pre-matting
+        border pixels where <code>112 &lt;= alpha &lt; 255</code> against a target backdrop RGB hint removes dark
+        premultiplied halos prior to 256-color quantization:
+      </p>
+      <pre><code>// Anti-halo edge compositing for semi-transparent sticker boundaries (112 &lt;= a &lt; 255)
+const k = a / 255;
+outR = Math.round(srcR * k + matteR * (1 - k));
+outG = Math.round(srcG * k + matteG * (1 - k));
+outB = Math.round(srcB * k + matteB * (1 - k));
+outA = 255;</code></pre>
+      <p>
+        On iOS and macOS Safari, single 2D canvases exceeding <code>16,777,216</code> pixels (<code>4096 × 4096</code>)
+        fail silently. Clamp oversized camera dimensions by
+        <code>scale = Math.sqrt(16777216 / (w * h)) * 0.995</code> and zero finished canvases via
+        <code>canvas.width = 0; canvas.height = 0;</code> inside <code>finally</code>.
+      </p>
+    </section>
+  </main>
+
+  <footer>
+    <span>MIT Licensed · <a href="https://github.com/kaiyilu/webp-anmf-demux">github.com/kaiyilu/webp-anmf-demux</a></span>
+    <span>By <a href="https://kaiyilu.github.io/">Kaiyi Lu</a> · Live tools at <a href="https://usequickkit.com/">usequickkit.com</a></span>
+  </footer>
+
+  <script type="module">
+    import {
+      probeMediaHeaderBytes,
+      demuxWebpFrames,
+      clampWebkitCanvasDimensions
+    } from "./src/index.mjs";
+
+    const outEl = document.getElementById("output");
+
+    function buildSynthetic3FrameWebp() {
+      const vp8l = new Uint8Array([0x56, 0x50, 0x38, 0x4c, 5, 0, 0, 0, 0x2f, 0x3f, 0x00, 0x0f, 0x10, 0x00]);
+      const specs = [
+        { x2: 0, y2: 0, w: 64, h: 64, d: 120, flags: 0x02 },
+        { x2: 4, y2: 6, w: 32, h: 32, d: 180, flags: 0x00 },
+        { x2: 8, y2: 10, w: 32, h: 32, d: 240, flags: 0x01 }
+      ];
+      const anmfSize = 16 + vp8l.length;
+      const total = 12 + 18 + 14 + specs.length * (8 + anmfSize);
+      const b = new Uint8Array(total);
+      let p = 0;
+      const w4 = (s) => { for (let i = 0; i < 4; i++) b[p++] = s.charCodeAt(i); };
+      const w24 = (v) => { b[p++] = v & 255; b[p++] = (v >>> 8) & 255; b[p++] = (v >>> 16) & 255; };
+      const w32 = (v) => { w24(v); b[p++] = (v >>> 24) & 255; };
+
+      w4("RIFF"); w32(total - 8); w4("WEBP");
+      w4("VP8X"); w32(10); b[p++] = 0x12; b[p++] = 0; b[p++] = 0; b[p++] = 0; w24(63); w24(63);
+      w4("ANIM"); w32(6); b[p++] = 0xff; b[p++] = 0xff; b[p++] = 0xff; b[p++] = 0x00; b[p++] = 0; b[p++] = 0;
+      for (const s of specs) {
+        w4("ANMF"); w32(anmfSize);
+        w24(s.x2); w24(s.y2); w24(s.w - 1); w24(s.h - 1); w24(s.d);
+        b[p++] = s.flags;
+        b.set(vp8l, p); p += vp8l.length;
+      }
+      return b;
+    }
+
+    function renderReport(label, bytes) {
+      const probe = probeMediaHeaderBytes(bytes.subarray(0, Math.min(bytes.length, 65536)));
+      const report = {
+        file: label,
+        byteLength: bytes.byteLength,
+        headerProbe: probe,
+        webkitCanvasCheck:
+          probe.width && probe.height
+            ? clampWebkitCanvasDimensions(probe.width, probe.height)
+            : null
+      };
+      if (probe.format === "webp") {
+        const demuxed = demuxWebpFrames(bytes);
+        report.demuxedWebp = {
+          canvas: `${demuxed.canvasWidth}x${demuxed.canvasHeight}`,
+          loopCount: demuxed.loopCount,
+          backgroundRgba: demuxed.backgroundRgba,
+          frames: demuxed.frames.map((f) => ({
+            index: f.index,
+            offsetPx: `(${f.x}, ${f.y})`,
+            sizePx: `${f.width}x${f.height}`,
+            durationMs: f.durationMs,
+            blend: f.blend,
+            dispose: f.dispose,
+            standaloneWebpBytes: f.standaloneWebpBytes.byteLength
+          }))
+        };
+      }
+      outEl.textContent = JSON.stringify(report, null, 2);
+    }
+
+    document.getElementById("run-synthetic").addEventListener("click", () => {
+      renderReport("synthetic-3frame-anmf.webp", buildSynthetic3FrameWebp());
+    });
+
+    document.getElementById("file-input").addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      renderReport(file.name, bytes);
+    });
+
+    renderReport("synthetic-3frame-anmf.webp", buildSynthetic3FrameWebp());
+  </script>
+</body>
+</html>
