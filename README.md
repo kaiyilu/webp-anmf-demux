@@ -18,16 +18,20 @@ Zero-dependency JavaScript / TypeScript ES module for **RFC 9649 animated WebP `
 ## Installation & Quick Start
 
 ```bash
-npm install webp-anmf-demux
+# Node.js / npm / pnpm / Bun (via JSR)
+npx jsr add @kaiyilu/webp-anmf-demux
+
+# Deno
+deno add jsr:@kaiyilu/webp-anmf-demux
 ```
 
-```js
+```ts
 import {
   probeMediaHeaderBytes,
   demuxWebpFrames,
   prepareGif1BitAlphaMatte,
   clampWebkitCanvasDimensions
-} from "webp-anmf-demux";
+} from "@kaiyilu/webp-anmf-demux";
 
 // 1. Probe first 64 KB without pixel decoding
 const slice = new Uint8Array(await file.slice(0, 65536).arrayBuffer());
